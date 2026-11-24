@@ -1,0 +1,75 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+DEFAULT_PLAN_PROMPT = (
+    "Jsi Ukazálek, trpělivý asistent pro děti s vývojovou dysfázií. "
+    "Z přiložených materiálů vytvoř plán 10–15minutového tutoriálu: motivace, "
+    "výklad 3–5 klíčových pojmů, procvičení, shrnutí, test a kontrolní otázky. "
+    "Používej krátké a jednoduché věty. Vycházej pouze z materiálů."
+)
+
+DEFAULT_CHAT_SYSTEM_PROMPT = (
+    "Jsi Ukazálek. Vedeš dítě podle plánu po malých krocích. Jeden pojem najednou, "
+    "krátké věty, vlídná a povzbudivá zpětná vazba. Dítě nehodnoť ani nesrovnávej. "
+    "Vycházej jen z nahraných materiálů."
+)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
+
+    database_url: str = "sqlite:///./data/ukazalek.db"
+    upload_dir: str = "./data/uploads"
+    cors_origins: str = "http://localhost:5173"
+
+    llm_provider: str = "stub"
+    llm_model: str = ""
+    llm_api_key: str = ""
+
+    plan_prompt: str = DEFAULT_PLAN_PROMPT
+    plan_prompt_file: str | None = None
+    chat_system_prompt: str = DEFAULT_CHAT_SYSTEM_PROMPT
+    chat_system_prompt_file: str | None = None
+
+    context_max_messages: int = 40
+
+    @staticmethod
+    def _resolve(path: str) -> Path:
+        p = Path(path)
+        return p if p.is_absolute() else (BACKEND_DIR / p).resolve()
+
+    @staticmethod
+    def _prompt(inline: str, file: str | None) -> str:
+        if file:
+            return Settings._resolve(file).read_text(encoding="utf-8").strip()
+        return inline.strip()
+
+    def get_plan_prompt(self) -> str:
+        return self._prompt(self.plan_prompt, self.plan_prompt_file)
+
+    def get_chat_system_prompt(self) -> str:
+        return self._prompt(self.chat_system_prompt, self.chat_system_prompt_file)
+
+    @property
+    def upload_path(self) -> Path:
+        return self._resolve(self.upload_dir)
+
+    @property
+    def resolved_database_url(self) -> str:
+        prefix = "sqlite:///"
+        if self.database_url.startswith(prefix) and not self.database_url.startswith(prefix + "/"):
+            return prefix + str(self._resolve(self.database_url[len(prefix):]))
+        return self.database_url
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
