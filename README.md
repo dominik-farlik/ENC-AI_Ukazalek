@@ -28,21 +28,52 @@ Jiný model: `ollama pull <model>` a v `.env` nastav `LLM_MODEL=<model>`. Model 
 > Lokální modely jsou výrazně slabší než velké placené modely, zvlášť v češtině. Plán a výklad
 > by měl dospělý vždy zkontrolovat (což dokument stejně požaduje).
 
-## Claude Code jako LLM (tvoje předplatné, jen osobní použití)
+## Spuštění s vlastním Claude (Claude Code)
 
 Pro ukázku na vlastním počítači může v aplikaci odpovídat tvoje přihlášené Claude Code místo lokálního modelu.
-Kvalita je výrazně vyšší a platí se jen z tvého předplatného Claude. **Jen pro osobní použití:** pokud by
-aplikaci používali další lidé, použij Claude API nebo Ollamu.
+Kvalita je výrazně vyšší a platí se z tvého předplatného Claude, žádný API klíč není potřeba.
+**Jen pro osobní použití:** každý spouští aplikaci na svém počítači se svým účtem. Pokud by aplikaci používali
+další lidé přes jeden počítač nebo server, použij Claude API nebo Ollamu.
+
+**Potřebuješ:**
+- předplatné **Claude Pro nebo vyšší** (Claude Code na bezplatném účtu nefunguje),
+- **macOS** (nebo Linux; na Windows ve WSL),
+- [Homebrew](https://brew.sh) (na Macu nejjednodušší cesta k instalaci ostatního), Git, Docker není potřeba.
+
+**1. Nainstaluj nástroje** (stačí jednou):
 
 ```bash
-brew install --cask claude-code   # CLI „claude“
-claude auth login                 # jednou, přihlášení v prohlížeči
-./run-local.sh claude-code        # aplikace na http://localhost:5173
+brew install uv node git            # Python prostředí, Node.js + npm, Git
+brew install --cask claude-code     # Claude Code CLI („claude“)
 ```
 
+Bez Homebrew: [uv](https://docs.astral.sh/uv/getting-started/installation/), [Node.js](https://nodejs.org) (LTS),
+[Claude Code](https://code.claude.com/docs/en/setup).
+
+**2. Přihlas se ke Claude** (otevře se prohlížeč, stačí jednou):
+
+```bash
+claude auth login
+```
+
+**3. Stáhni projekt a spusť ho:**
+
+```bash
+git clone https://github.com/dominik-farlik/ENC-AI_Ukazalek.git
+cd ENC-AI_Ukazalek
+./run-local.sh claude-code
+```
+
+Při prvním spuštění se automaticky nainstalují závislosti (chvíli to trvá). Pak otevři **http://localhost:5173**.
+Vpravo nahoře musí být štítek **🤖 Claude**. Ukončení: Ctrl+C v terminálu.
+
+Poznámky:
+- `backend/.env` není potřeba. Pokud ho máš, `run-local.sh claude-code` přepíše jen výběr LLM a ostatní nastavení (prompty apod.) zůstanou.
 - Backend musí běžet **mimo Docker**, protože v kontejneru tvoje přihlášení není. `run-local.sh` spustí backend i frontend bez Dockeru.
 - Claude Code běží bez jakýchkoli nástrojů (`--tools ""`), s promptem Ukazálka a v prázdném dočasném adresáři. V aplikaci jen odpovídá textem, nespouští příkazy a nesahá na soubory.
-- Bez Dockeru se data ukládají do `backend/data/`. Docker má vlastní volume, takže cvičení z jednoho režimu v druhém neuvidíš.
+- Data se ukládají do `backend/data/`. Docker má vlastní volume, takže cvičení z jednoho režimu v druhém neuvidíš.
+- Volání z aplikace se počítají do limitů tvého předplatného. Model jde zvolit přes `CLAUDE_CODE_MODEL` v `backend/.env` (např. `sonnet`); jinak se použije výchozí model účtu.
+- Pokud se aplikace ohlásí „Claude Code není přihlášené“, spusť znovu `claude auth login`.
 
 **Claude API (volitelně, placené):** v `.env` nastav `LLM_PROVIDER=anthropic` a `ANTHROPIC_API_KEY=...`
 (klíč z https://platform.claude.com). Cena je zhruba 10–25 Kč za cvičení s modelem `claude-opus-5-5`.
@@ -136,6 +167,7 @@ Všichni implementují `async def generate(self, request: LLMRequest) -> str` a 
 | `LLM_PROVIDER` | `ollama` (lokálně, zdarma), `claude-code` (předplatné, osobně), `anthropic` (Claude API) nebo `stub` (simulace) |
 | `LLM_MODEL` | Model; prázdné = `gemma3:12b` (Ollama) / `claude-opus-5-5` (Claude) |
 | `OLLAMA_BASE_URL`, `OLLAMA_NUM_CTX` | Adresa Ollamy a velikost kontextu |
+| `CLAUDE_CODE_MODEL`, `CLAUDE_CODE_BIN` | Model a cesta k CLI pro režim `claude-code` |
 | `ANTHROPIC_API_KEY` | API klíč pro Claude |
 | `LLM_EFFORT_PLAN`, `LLM_EFFORT_CHAT` | Důkladnost přemýšlení: `low` … `max` |
 | `LLM_FALLBACKS` | Záložní model při odmítnutí (výchozí `true`) |

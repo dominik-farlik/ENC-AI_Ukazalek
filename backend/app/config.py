@@ -42,6 +42,7 @@ class Settings(BaseSettings):
 
     # Claude Code CLI (jen při spuštění backendu mimo Docker)
     claude_code_bin: str = "claude"
+    claude_code_model: str = ""  # prázdné = výchozí model účtu; LLM_MODEL se zde nepoužívá
     claude_code_timeout: float = 600.0
 
     plan_prompt: str = DEFAULT_PLAN_PROMPT

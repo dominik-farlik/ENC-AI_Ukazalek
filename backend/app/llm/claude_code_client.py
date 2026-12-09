@@ -75,7 +75,8 @@ def build_prompt_content(messages: list[LLMMessage]) -> list[dict]:
 class ClaudeCodeLLMClient:
     def __init__(self, settings: Settings):
         self.bin = shutil.which(settings.claude_code_bin) or settings.claude_code_bin
-        self.model = settings.llm_model or None  # None = výchozí model tvého účtu
+        # vlastní nastavení: LLM_MODEL bývá nastavené pro Ollamu (např. gemma3:4b)
+        self.model = settings.claude_code_model or None  # None = výchozí model tvého účtu
         self.effort = {"plan": settings.llm_effort_plan, "chat": settings.llm_effort_chat}
         self.timeout = settings.claude_code_timeout
 
