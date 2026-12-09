@@ -1,0 +1,26 @@
+services:
+  backend:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      # v kontejneru vždy do volume, bez ohledu na hodnoty v .env
+      DATABASE_URL: sqlite:////data/ukazalek.db
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - ukazalek-data:/data
+      # delší prompty: PLAN_PROMPT_FILE=/app/prompts/plan.md
+      - ./backend/prompts:/app/prompts:ro
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "${UKAZALEK_PORT:-8080}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  ukazalek-data:

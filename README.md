@@ -6,7 +6,22 @@ Stack: **FastAPI + SQLite** (backend), **React + Vite** (frontend).
 > Napojení na LLM zatím není hotové. Za rozhraním `LLMClient` běží atrapa (`StubLLMClient`),
 > která vrací simulované odpovědi. Ukládání a skládání kontextu je hotové.
 
-## Spuštění
+## Spuštění přes Docker (doporučeno)
+
+```bash
+cp backend/.env.example backend/.env   # nepovinné – prompty, LLM klíč…
+docker compose up -d --build
+```
+
+Aplikace poběží na **http://localhost:8080** (jiný port: `UKAZALEK_PORT=3000 docker compose up -d`).
+
+- `frontend`: nginx servíruje sestavený React a `/api` přeposílá na backend.
+- `backend`: FastAPI. Databáze a nahrané materiály jsou ve volume `ukazalek-data` a restart ani rebuild je nesmaže.
+- Delší prompty dej do `backend/prompts/` (připojeno do kontejneru) a v `.env` nastav např. `PLAN_PROMPT_FILE=/app/prompts/plan.md`.
+- Po změně `.env` stačí `docker compose up -d`, po změně kódu `docker compose up -d --build`.
+- Logy: `docker compose logs -f backend`. Zastavení: `docker compose down` (s `-v` smaže i data).
+
+## Spuštění pro vývoj (bez Dockeru)
 
 ```bash
 # backend (http://localhost:8000, dokumentace API na /docs)
