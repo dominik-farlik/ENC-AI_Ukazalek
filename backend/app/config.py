@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     upload_dir: str = "./data/uploads"
     cors_origins: str = "http://localhost:5173"
 
-    llm_provider: str = "stub"  # "stub" | "ollama" (lokálně, zdarma) | "anthropic" (Claude API)
+    # "stub" | "ollama" (lokálně, zdarma) | "claude-code" (tvoje předplatné, jen osobně) | "anthropic" (API)
+    llm_provider: str = "stub"
     llm_model: str = ""  # prázdné = výchozí model poskytovatele (gemma3:12b / claude-opus-5-5)
     llm_api_key: str = ""  # alternativa k ANTHROPIC_API_KEY
     anthropic_api_key: str = ""  # načte se i z backend/.env (SDK samo čte jen os.environ)
@@ -38,6 +39,10 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_num_ctx: int = 16384  # velikost kontextového okna v tokenech
     ollama_timeout: float = 600.0  # sekundy
+
+    # Claude Code CLI (jen při spuštění backendu mimo Docker)
+    claude_code_bin: str = "claude"
+    claude_code_timeout: float = 600.0
 
     plan_prompt: str = DEFAULT_PLAN_PROMPT
     plan_prompt_file: str | None = None

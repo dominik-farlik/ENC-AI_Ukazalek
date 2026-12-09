@@ -18,8 +18,12 @@ def get_llm_client() -> LLMClient:
         from .ollama_client import OllamaLLMClient
 
         return OllamaLLMClient(settings)
+    if provider in ("claude-code", "claude_code"):
+        from .claude_code_client import ClaudeCodeLLMClient
+
+        return ClaudeCodeLLMClient(settings)
     if provider in ("anthropic", "claude"):
         from .anthropic_client import AnthropicLLMClient
 
         return AnthropicLLMClient(settings)
-    raise RuntimeError(f"Neznámý LLM_PROVIDER: {provider!r} (podporováno: 'stub', 'ollama', 'anthropic')")
+    raise RuntimeError(f"Neznámý LLM_PROVIDER: {provider!r} (podporováno: 'stub', 'ollama', 'claude-code', 'anthropic')")
