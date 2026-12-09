@@ -32,6 +32,11 @@ h2 { font-size: 1.3rem; margin-top: 1.4em; }
 .topbar { display: flex; align-items: baseline; gap: 14px; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .logo { font-weight: 800; font-size: 1.4rem; color: var(--text); }
 .tagline { color: var(--muted); }
+.model-badge { margin-left: auto; align-self: center; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; cursor: help; }
+.model-badge.claude { background: #f4e4d8; color: #8a4a1f; }
+.model-badge.ollama { background: #e3eefc; color: #1f4f8a; }
+.model-badge.stub { background: #eee; color: var(--muted); }
+.model-badge.offline { background: #fdecea; color: #a12b27; }
 .content { max-width: 1200px; margin: 0 auto; padding: 24px; }
 
 /* buttons & inputs */

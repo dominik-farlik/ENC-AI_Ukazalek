@@ -28,6 +28,22 @@ Jiný model: `ollama pull <model>` a v `.env` nastav `LLM_MODEL=<model>`. Model 
 > Lokální modely jsou výrazně slabší než velké placené modely, zvlášť v češtině. Plán a výklad
 > by měl dospělý vždy zkontrolovat (což dokument stejně požaduje).
 
+## Claude Code jako LLM (tvoje předplatné, jen osobní použití)
+
+Pro ukázku na vlastním počítači může v aplikaci odpovídat tvoje přihlášené Claude Code místo lokálního modelu.
+Kvalita je výrazně vyšší a platí se jen z tvého předplatného Claude. **Jen pro osobní použití:** pokud by
+aplikaci používali další lidé, použij Claude API nebo Ollamu.
+
+```bash
+brew install --cask claude-code   # CLI „claude“
+claude auth login                 # jednou, přihlášení v prohlížeči
+./run-local.sh claude-code        # aplikace na http://localhost:5173
+```
+
+- Backend musí běžet **mimo Docker**, protože v kontejneru tvoje přihlášení není. `run-local.sh` spustí backend i frontend bez Dockeru.
+- Claude Code běží bez jakýchkoli nástrojů (`--tools ""`), s promptem Ukazálka a v prázdném dočasném adresáři. V aplikaci jen odpovídá textem, nespouští příkazy a nesahá na soubory.
+- Bez Dockeru se data ukládají do `backend/data/`. Docker má vlastní volume, takže cvičení z jednoho režimu v druhém neuvidíš.
+
 **Claude API (volitelně, placené):** v `.env` nastav `LLM_PROVIDER=anthropic` a `ANTHROPIC_API_KEY=...`
 (klíč z https://platform.claude.com). Cena je zhruba 10–25 Kč za cvičení s modelem `claude-opus-5-5`.
 
@@ -102,6 +118,10 @@ Všichni implementují `async def generate(self, request: LLMRequest) -> str` a 
 - `OLLAMA_NUM_CTX` (výchozí 16384 tokenů) nastavuje velikost kontextu. Výchozí okno Ollamy je malé a materiály by se potichu ořízly. Když kontext dojde, backend zaloguje varování.
 - Model zůstává 30 minut v paměti, takže další odpovědi dítěti jsou rychlejší.
 
+**Claude Code** ([`claude_code_client.py`](backend/app/llm/claude_code_client.py)), tvoje předplatné:
+- Volá `claude -p` se `--tools ""`, `--system-prompt` (místo programátorského promptu), bez nastavení a MCP serverů.
+- V režimu `-p` jdou poslat jen zprávy uživatele, proto se historie předává jako přepis rozhovoru. Fotky jdou jako `image` bloky.
+
 **Claude API** ([`anthropic_client.py`](backend/app/llm/anthropic_client.py)), placené:
 - Fotky jdou jako `image` bloky, PDF jako `document` bloky. Materiály se čtou z prompt cache.
 - Nastavení: `LLM_EFFORT_PLAN` a `LLM_EFFORT_CHAT`. `LLM_FALLBACKS` zapíná záložní model, když Claude žádost odmítne.
@@ -113,7 +133,7 @@ Všichni implementují `async def generate(self, request: LLMRequest) -> str` a 
 | `PLAN_PROMPT` / `PLAN_PROMPT_FILE` | Vlastní prompt na začátku volání pro plán (soubor má přednost) |
 | `CHAT_SYSTEM_PROMPT` / `CHAT_SYSTEM_PROMPT_FILE` | Systémový prompt konverzace |
 | `CONTEXT_MAX_MESSAGES` | Kolik posledních zpráv konverzace posílat (0 = všechny) |
-| `LLM_PROVIDER` | `ollama` (lokálně, zdarma), `anthropic` (Claude) nebo `stub` (simulace) |
+| `LLM_PROVIDER` | `ollama` (lokálně, zdarma), `claude-code` (předplatné, osobně), `anthropic` (Claude API) nebo `stub` (simulace) |
 | `LLM_MODEL` | Model; prázdné = `gemma3:12b` (Ollama) / `claude-opus-5-5` (Claude) |
 | `OLLAMA_BASE_URL`, `OLLAMA_NUM_CTX` | Adresa Ollamy a velikost kontextu |
 | `ANTHROPIC_API_KEY` | API klíč pro Claude |
