@@ -8,6 +8,10 @@ services:
       # v kontejneru vždy do volume, bez ohledu na hodnoty v .env
       DATABASE_URL: sqlite:////data/ukazalek.db
       UPLOAD_DIR: /data/uploads
+      # Ollama běží nativně na hostiteli (v Dockeru na Macu by neměla GPU)
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ukazalek-data:/data
       # delší prompty: PLAN_PROMPT_FILE=/app/prompts/plan.md

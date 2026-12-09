@@ -3,13 +3,38 @@
 Prototyp AI asistenta, který dětem s vývojovou dysfázií vysvětluje školní látku po malých krocích.
 Stack: **FastAPI + SQLite** (backend), **React + Vite** (frontend).
 
-> Napojení na LLM zatím není hotové. Za rozhraním `LLMClient` běží atrapa (`StubLLMClient`),
-> která vrací simulované odpovědi. Ukládání a skládání kontextu je hotové.
+> **LLM běží lokálně a zdarma** přes [Ollama](https://ollama.com) (výchozí model `gemma3:12b`).
+> Data dítěte ani fotky učebnic neopouštějí počítač. Volitelně lze přepnout na placené Claude API.
+
+## Lokální LLM (Ollama) – jednorázová příprava
+
+```bash
+brew install --cask ollama-app     # nebo stáhni z https://ollama.com/download
+open /Applications/Ollama.app      # Ollama pak běží v pozadí (ikona v liště)
+ollama pull gemma3:12b             # ~8 GB, stačí jednou
+cp backend/.env.example backend/.env   # LLM_PROVIDER=ollama už je nastavené
+```
+
+Ověření: `curl localhost:8080/api/health` vrátí `"llm_provider": "ollama"`.
+
+| Model | Velikost | Kdy použít |
+|---|---|---|
+| `gemma3:12b` (výchozí) | ~8 GB | dobrá čeština, čte fotky učebnic; Mac s 16 GB RAM |
+| `gemma3:4b` | ~3,3 GB | slabší počítač (8 GB RAM) nebo rychlejší odpovědi, horší kvalita |
+| `gemma3:27b` | ~17 GB | nejlepší kvalita, potřebuje 32 GB+ RAM |
+
+Jiný model: `ollama pull <model>` a v `.env` nastav `LLM_MODEL=<model>`. Model musí umět obrázky (vision), jinak nepřečte fotky.
+
+> Lokální modely jsou výrazně slabší než velké placené modely, zvlášť v češtině. Plán a výklad
+> by měl dospělý vždy zkontrolovat (což dokument stejně požaduje).
+
+**Claude API (volitelně, placené):** v `.env` nastav `LLM_PROVIDER=anthropic` a `ANTHROPIC_API_KEY=...`
+(klíč z https://platform.claude.com). Cena je zhruba 10–25 Kč za cvičení s modelem `claude-opus-5-5`.
 
 ## Spuštění přes Docker (doporučeno)
 
 ```bash
-cp backend/.env.example backend/.env   # nepovinné – prompty, LLM klíč…
+cp backend/.env.example backend/.env   # pokud ještě nemáš
 docker compose up -d --build
 ```
 
@@ -19,6 +44,7 @@ Aplikace poběží na **http://localhost:8080** (jiný port: `UKAZALEK_PORT=3000
 - `backend`: FastAPI. Databáze a nahrané materiály jsou ve volume `ukazalek-data` a restart ani rebuild je nesmaže.
 - Delší prompty dej do `backend/prompts/` (připojeno do kontejneru) a v `.env` nastav např. `PLAN_PROMPT_FILE=/app/prompts/plan.md`.
 - Po změně `.env` stačí `docker compose up -d`, po změně kódu `docker compose up -d --build`.
+- Backend v kontejneru volá Ollamu na hostiteli přes `host.docker.internal:11434`. Ollama běží nativně, protože v Dockeru na Macu by neměla přístup ke GPU.
 - Logy: `docker compose logs -f backend`. Zastavení: `docker compose down` (s `-v` smaže i data).
 
 ## Spuštění pro vývoj (bez Dockeru)
@@ -67,12 +93,18 @@ Sousední zprávy se stejnou rolí se sloučí, protože některá API vyžaduj�
 Přesnou podobu kontextu ukazuje `GET /api/exercises/{id}/context`; ve frontendu ji najdeš
 v panelu „Pro dospělé“ → „Kontext pro LLM“.
 
-## Napojení skutečného LLM
+## LLM klienti
 
-1. Vytvoř třídu s metodou `async def generate(self, request: LLMRequest) -> str` (vzor: [`llm/stub.py`](backend/app/llm/stub.py)).
-   `request.system`, `request.messages[*].parts` obsahují `TextPart` a `FilePart` (cesta k souboru + MIME typ),
-   klient si je převede do formátu API (např. obrázky do base64).
-2. Zaregistruj ji v `get_llm_client()` v [`llm/__init__.py`](backend/app/llm/__init__.py) a nastav `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` v `.env`.
+Všichni implementují `async def generate(self, request: LLMRequest) -> str` a vybírají se v [`llm/__init__.py`](backend/app/llm/__init__.py) podle `LLM_PROVIDER`.
+
+**Ollama** ([`ollama_client.py`](backend/app/llm/ollama_client.py)), lokálně a zdarma:
+- Fotky se zmenší na max. 1600 px a pošlou v poli `images`. PDF se vykreslí po stránkách do obrázků (max. 10 stran).
+- `OLLAMA_NUM_CTX` (výchozí 16384 tokenů) nastavuje velikost kontextu. Výchozí okno Ollamy je malé a materiály by se potichu ořízly. Když kontext dojde, backend zaloguje varování.
+- Model zůstává 30 minut v paměti, takže další odpovědi dítěti jsou rychlejší.
+
+**Claude API** ([`anthropic_client.py`](backend/app/llm/anthropic_client.py)), placené:
+- Fotky jdou jako `image` bloky, PDF jako `document` bloky. Materiály se čtou z prompt cache.
+- Nastavení: `LLM_EFFORT_PLAN` a `LLM_EFFORT_CHAT`. `LLM_FALLBACKS` zapíná záložní model, když Claude žádost odmítne.
 
 ## Konfigurace (`backend/.env`)
 
@@ -81,5 +113,10 @@ v panelu „Pro dospělé“ → „Kontext pro LLM“.
 | `PLAN_PROMPT` / `PLAN_PROMPT_FILE` | Vlastní prompt na začátku volání pro plán (soubor má přednost) |
 | `CHAT_SYSTEM_PROMPT` / `CHAT_SYSTEM_PROMPT_FILE` | Systémový prompt konverzace |
 | `CONTEXT_MAX_MESSAGES` | Kolik posledních zpráv konverzace posílat (0 = všechny) |
-| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Volba LLM (zatím jen `stub`) |
+| `LLM_PROVIDER` | `ollama` (lokálně, zdarma), `anthropic` (Claude) nebo `stub` (simulace) |
+| `LLM_MODEL` | Model; prázdné = `gemma3:12b` (Ollama) / `claude-opus-5-5` (Claude) |
+| `OLLAMA_BASE_URL`, `OLLAMA_NUM_CTX` | Adresa Ollamy a velikost kontextu |
+| `ANTHROPIC_API_KEY` | API klíč pro Claude |
+| `LLM_EFFORT_PLAN`, `LLM_EFFORT_CHAT` | Důkladnost přemýšlení: `low` … `max` |
+| `LLM_FALLBACKS` | Záložní model při odmítnutí (výchozí `true`) |
 | `DATABASE_URL`, `UPLOAD_DIR`, `CORS_ORIGINS` | Úložiště a CORS |

@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -7,6 +8,8 @@ from . import models  # noqa: F401 – registrace modelů
 from .config import get_settings
 from .db import Base, engine
 from .routers import children, exercises, folders
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
 @asynccontextmanager
@@ -33,4 +36,10 @@ app.include_router(exercises.router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "llm_provider": get_settings().llm_provider}
+    from .llm import get_llm_client
+
+    return {
+        "status": "ok",
+        "llm_provider": get_settings().llm_provider,
+        "llm_model": getattr(get_llm_client(), "model", None),
+    }

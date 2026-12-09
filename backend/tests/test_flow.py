@@ -6,6 +6,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
 os.environ["UPLOAD_DIR"] = f"{_tmp}/uploads"
 os.environ["PLAN_PROMPT"] = "MUJ_CUSTOM_PROMPT"
 os.environ["CONTEXT_MAX_MESSAGES"] = "4"
+os.environ["LLM_PROVIDER"] = "stub"  # nezávisle na backend/.env
 
 from fastapi.testclient import TestClient  # noqa: E402
 

@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 from ..config import get_settings
 from .base import FilePart, LLMClient, LLMMessage, LLMRequest, TextPart
 from .stub import StubLLMClient
@@ -5,9 +7,19 @@ from .stub import StubLLMClient
 __all__ = ["FilePart", "LLMClient", "LLMMessage", "LLMRequest", "TextPart", "get_llm_client"]
 
 
+@lru_cache
 def get_llm_client() -> LLMClient:
-    """Vrátí klienta podle LLM_PROVIDER. Nové poskytovatele přidej sem."""
-    provider = get_settings().llm_provider.lower()
+    """Vrátí klienta podle LLM_PROVIDER (sdílený, aby se znovu používalo HTTP spojení)."""
+    settings = get_settings()
+    provider = settings.llm_provider.lower()
     if provider == "stub":
         return StubLLMClient()
-    raise RuntimeError(f"Neznámý LLM_PROVIDER: {provider!r} (zatím je implementován jen 'stub')")
+    if provider == "ollama":
+        from .ollama_client import OllamaLLMClient
+
+        return OllamaLLMClient(settings)
+    if provider in ("anthropic", "claude"):
+        from .anthropic_client import AnthropicLLMClient
+
+        return AnthropicLLMClient(settings)
+    raise RuntimeError(f"Neznámý LLM_PROVIDER: {provider!r} (podporováno: 'stub', 'ollama', 'anthropic')")
