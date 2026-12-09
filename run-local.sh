@@ -18,10 +18,18 @@ if [ "${LLM_PROVIDER:-}" = "claude-code" ] && ! claude auth status 2>/dev/null |
   exit 1
 fi
 
+for port in 8000 5173; do
+  if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "Port $port je obsazený – aplikace nejspíš už běží v jiném terminálu." >&2
+    echo "Ukonči ji tam (Ctrl+C), nebo zjisti, co port drží: lsof -nP -iTCP:$port -sTCP:LISTEN" >&2
+    exit 1
+  fi
+done
+
 (cd backend && uv run uvicorn app.main:app --port 8000) &
 BACKEND_PID=$!
 trap 'kill $BACKEND_PID 2>/dev/null' EXIT
 
 cd frontend
 [ -d node_modules ] || npm install
-npm run dev
+npm run dev -- --strictPort

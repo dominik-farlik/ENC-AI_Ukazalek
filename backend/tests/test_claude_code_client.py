@@ -53,7 +53,7 @@ def test_prompt_content_transcript(tmp_path):
 def test_generate_ok(tmp_path):
     fake = _fake_claude(tmp_path, {"type": "result", "subtype": "success", "is_error": False,
                                    "result": "Ahoj Honzo!", "usage": {}, "duration_ms": 1200})
-    client = ClaudeCodeLLMClient(Settings(claude_code_bin=str(fake), llm_effort_chat="low"))
+    client = ClaudeCodeLLMClient(Settings(claude_code_bin=str(fake), llm_effort_chat="low", llm_model="gemma3:4b"))
     assert asyncio.run(client.generate(_chat_request(tmp_path))) == "Ahoj Honzo!"
 
     args = json.loads((tmp_path / "args.json").read_text())
@@ -61,6 +61,7 @@ def test_generate_ok(tmp_path):
     assert args[args.index("--system-prompt") + 1] == "SYS"
     assert args[args.index("--effort") + 1] == "low"
     assert "--no-session-persistence" in args and "--bare" not in args
+    assert "--model" not in args  # LLM_MODEL (pro Ollamu) se do Claude Code neposílá
     sent = json.loads((tmp_path / "stdin.json").read_text())
     assert sent["type"] == "user" and sent["message"]["content"][0]["type"] == "image"
 
