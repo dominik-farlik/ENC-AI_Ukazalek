@@ -89,7 +89,7 @@ Aplikace poběží na **http://localhost:8080** (jiný port: `UKAZALEK_PORT=3000
 
 - `frontend`: nginx servíruje sestavený React a `/api` přeposílá na backend.
 - `backend`: FastAPI. Databáze a nahrané materiály jsou ve volume `ukazalek-data` a restart ani rebuild je nesmaže.
-- Delší prompty dej do `backend/prompts/` (připojeno do kontejneru) a v `.env` nastav např. `PLAN_PROMPT_FILE=/app/prompts/plan.md`.
+- Prompty jsou v `backend/prompts/` (připojeno do kontejneru, změna platí po `docker compose restart backend`).
 - Po změně `.env` stačí `docker compose up -d`, po změně kódu `docker compose up -d --build`.
 - Backend v kontejneru volá Ollamu na hostiteli přes `host.docker.internal:11434`. Ollama běží nativně, protože v Dockeru na Macu by neměla přístup ke GPU.
 - Logy: `docker compose logs -f backend`. Zastavení: `docker compose down` (s `-v` smaže i data).
@@ -119,7 +119,7 @@ Testy backendu: `cd backend && uv run pytest`
 3. **Cvičení** (= jedna konverzace) prochází fázemi:
    `materiály → plán → výuka → test → hotovo`
    - **Materiály**: fotky stránek, PDF, textové soubory nebo vložený text. Ukládají se do `backend/data/uploads/`.
-   - **Plán**: do LLM se pošle `PLAN_PROMPT` (z env) **na začátku**, za ním profil dítěte, poznámka dospělého
+   - **Plán**: do LLM se pošle plánovací prompt (výchozí zadání učitele z `backend/prompts/plan.md`, lze přepsat v env) **na začátku**, za ním profil dítěte, poznámka dospělého
      a materiály (obrázky a PDF jako přílohy). Odpověď se uloží jako plán výuky.
    - **Výuka / Test**: konverzace dítěte s LLM. Při přepnutí fáze dostane LLM skrytou instrukci a novou fázi zahájí sám.
    - Během výuky jsou materiály zamčené. „Vytvořit plán znovu“ smaže konverzaci a začne se znovu.
@@ -130,11 +130,18 @@ Všechny zprávy se ukládají do SQLite (tabulka `messages`), takže se kontext
 i po restartu serveru. Skládá ho [`backend/app/llm/context.py`](backend/app/llm/context.py):
 
 ```
-system   = CHAT_SYSTEM_PROMPT + profil dítěte + instrukce pro aktuální fázi
-messages = [ plan_request  (PLAN_PROMPT + profil + materiály + přílohy)   ← vždy
+system   = CHAT_SYSTEM_PROMPT + profil dítěte + instrukce pro aktuální fázi + pevná pravidla
+messages = [ plan_request  (PLAN_PROMPT + profil + materiály + pevná pravidla + přílohy)   ← vždy
              plan          (odpověď LLM)                                    ← vždy
              … posledních CONTEXT_MAX_MESSAGES zpráv konverzace ]
 ```
+
+Výchozí prompty jsou v [`backend/prompts/`](backend/prompts/): `plan.md` je zadání učitele upravené pro chat
+(místo tlačítek a posuvníků otázky a odpovědi v rozhovoru), `chat.md` vede dítě po misích.
+
+Pevná pravidla (`PLAN_RULES`, `CHAT_RULES`) přidává aplikace vždy, nezávisle na vlastních promptech:
+plán začíná přepisem „Obsah materiálu“ a je pro dospělého, otázky jsou jen z látky a bez poznámek v závorkách.
+Hlavně menší lokální modely bez nich odbíhaly k obecným otázkám mimo materiál.
 
 Sousední zprávy se stejnou rolí se sloučí, protože některá API vyžadují střídání user/assistant.
 Přesnou podobu kontextu ukazuje `GET /api/exercises/{id}/context`; ve frontendu ji najdeš
@@ -161,8 +168,8 @@ Všichni implementují `async def generate(self, request: LLMRequest) -> str` a 
 
 | Proměnná | Význam |
 |---|---|
-| `PLAN_PROMPT` / `PLAN_PROMPT_FILE` | Vlastní prompt na začátku volání pro plán (soubor má přednost) |
-| `CHAT_SYSTEM_PROMPT` / `CHAT_SYSTEM_PROMPT_FILE` | Systémový prompt konverzace |
+| `PLAN_PROMPT` / `PLAN_PROMPT_FILE` | Přepíše plánovací prompt (výchozí `backend/prompts/plan.md`; soubor má přednost) |
+| `CHAT_SYSTEM_PROMPT` / `CHAT_SYSTEM_PROMPT_FILE` | Přepíše systémový prompt konverzace (výchozí `backend/prompts/chat.md`) |
 | `CONTEXT_MAX_MESSAGES` | Kolik posledních zpráv konverzace posílat (0 = všechny) |
 | `LLM_PROVIDER` | `ollama` (lokálně, zdarma), `claude-code` (předplatné, osobně), `anthropic` (Claude API) nebo `stub` (simulace) |
 | `LLM_MODEL` | Model; prázdné = `gemma3:12b` (Ollama) / `claude-opus-5-5` (Claude) |

@@ -46,6 +46,7 @@ def test_full_flow():
         first_text = ctx["messages"][0]["parts"][0]["text"]
         assert first_text.startswith("MUJ_CUSTOM_PROMPT")
         assert "Honza" in first_text and "Buňka má jádro." in first_text
+        assert first_text.index("## Pravidla pro plán") > first_text.index("Buňka má jádro.")  # pevná pravidla až za materiály
         assert ctx["messages"][0]["parts"][1]["type"] == "file"
 
         ex = c.post(f"/api/exercises/{eid}/plan").json()
@@ -71,6 +72,7 @@ def test_full_flow():
         assert "odpověď 4" in ctx["messages"][-1]["parts"][0]["text"]
         assert "odpověď 0" not in str(ctx["messages"])
         assert "VÝUKA" in ctx["system"]
+        assert "Pravidla (platí vždy)" in ctx["system"]
 
         ex = c.post(f"/api/exercises/{eid}/phase", json={"phase": "test"}).json()
         assert ex["phase"] == "test"
@@ -79,3 +81,18 @@ def test_full_flow():
         assert c.delete(f"/api/folders/{grade['id']}").status_code == 204
         assert c.get(f"/api/exercises/{eid}").status_code == 404
         assert c.get(f"/api/children/{cid}/folders").json() == []
+
+
+def test_default_prompts_and_old_env(monkeypatch):
+    from app.config import Settings, _OLD_EXAMPLE_PROMPTS
+
+    monkeypatch.delenv("PLAN_PROMPT", raising=False)
+
+    s = Settings(_env_file=None)
+    assert s.get_plan_prompt().startswith("ROLE") and "PROSTŘEDÍ" in s.get_plan_prompt()
+    assert "Mise" in s.get_chat_system_prompt()
+    # starý prompt zkopírovaný z dřívějšího .env.example nový nepřebije
+    old_plan, old_chat = sorted(_OLD_EXAMPLE_PROMPTS, key=len, reverse=True)
+    s = Settings(_env_file=None, plan_prompt=old_plan, chat_system_prompt=old_chat)
+    assert s.get_plan_prompt().startswith("ROLE") and "Mise" in s.get_chat_system_prompt()
+    assert Settings(_env_file=None, plan_prompt="Můj prompt").get_plan_prompt() == "Můj prompt"
