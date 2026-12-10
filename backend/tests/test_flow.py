@@ -46,11 +46,14 @@ def test_full_flow():
         first_text = ctx["messages"][0]["parts"][0]["text"]
         assert first_text.startswith("MUJ_CUSTOM_PROMPT")
         assert "Honza" in first_text and "Buňka má jádro." in first_text
-        assert first_text.index("## Pravidla pro plán") > first_text.index("Buňka má jádro.")  # pevná pravidla až za materiály
-        assert ctx["messages"][0]["parts"][1]["type"] == "file"
+        assert first_text.index("## Pravidla pro tutoriál") > first_text.index("Buňka má jádro.")  # pevná pravidla až za materiály
+        assert ctx["messages"][0]["parts"][1]["text"].startswith("## Formát výstupu")  # JSON jen pro tutoriál
+        assert ctx["messages"][0]["parts"][2]["type"] == "file"
 
         ex = c.post(f"/api/exercises/{eid}/plan").json()
         assert ex["phase"] == "plan" and ex["plan"]
+        assert len(ex["tutorial"]["lessons"]) == 2 and ex["tutorial"]["test"]
+        assert "## Mise 1 z 2" in ex["plan"]  # čitelná podoba pro dospělého a kontext chatu
 
         ex = c.post(f"/api/exercises/{eid}/phase", json={"phase": "learning"}).json()
         assert ex["phase"] == "learning"
@@ -73,6 +76,7 @@ def test_full_flow():
         assert "odpověď 0" not in str(ctx["messages"])
         assert "VÝUKA" in ctx["system"]
         assert "Pravidla (platí vždy)" in ctx["system"]
+        assert "Formát výstupu" not in str(ctx["messages"])
 
         ex = c.post(f"/api/exercises/{eid}/phase", json={"phase": "test"}).json()
         assert ex["phase"] == "test"
@@ -90,9 +94,9 @@ def test_default_prompts_and_old_env(monkeypatch):
 
     s = Settings(_env_file=None)
     assert s.get_plan_prompt().startswith("ROLE") and "PROSTŘEDÍ" in s.get_plan_prompt()
-    assert "Mise" in s.get_chat_system_prompt()
+    assert "tutoriál" in s.get_chat_system_prompt()
     # starý prompt zkopírovaný z dřívějšího .env.example nový nepřebije
     old_plan, old_chat = sorted(_OLD_EXAMPLE_PROMPTS, key=len, reverse=True)
     s = Settings(_env_file=None, plan_prompt=old_plan, chat_system_prompt=old_chat)
-    assert s.get_plan_prompt().startswith("ROLE") and "Mise" in s.get_chat_system_prompt()
+    assert s.get_plan_prompt().startswith("ROLE") and "tutoriál" in s.get_chat_system_prompt()
     assert Settings(_env_file=None, plan_prompt="Můj prompt").get_plan_prompt() == "Můj prompt"

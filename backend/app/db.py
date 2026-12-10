@@ -33,3 +33,13 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def migrate() -> None:
+    """Jednoduché doplnění sloupců do existující SQLite databáze (create_all je nepřidá)."""
+    from sqlalchemy import inspect, text
+
+    cols = {c["name"] for c in inspect(engine).get_columns("exercises")}
+    if "tutorial" not in cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE exercises ADD COLUMN tutorial TEXT"))

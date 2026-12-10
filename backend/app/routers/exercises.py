@@ -1,3 +1,5 @@
+import json
+import logging
 import mimetypes
 import uuid
 from pathlib import Path
@@ -25,6 +27,7 @@ from ..llm.context import (
     build_plan_request_text,
     folder_path,
 )
+from ..tutorial import Tutorial, parse_tutorial, tutorial_to_markdown
 from ..models import Child, Exercise, Material, MaterialKind, Message, MessageKind, Phase, Role
 from ..schemas import (
     ChatTurnOut,
@@ -38,6 +41,7 @@ from ..schemas import (
     TextMaterialCreate,
 )
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["exercises"])
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
@@ -50,6 +54,7 @@ def _out(ex: Exercise) -> ExerciseOut:
         **data,
         parent_note=ex.parent_note,
         plan=ex.plan,
+        tutorial=json.loads(ex.tutorial) if ex.tutorial else None,
         folder_path=folder_path(ex),
         materials=[MaterialOut.model_validate(m) for m in ex.materials],
         messages=ex.messages,
@@ -205,6 +210,19 @@ def delete_material(m: Material = Depends(get_material), db: Session = Depends(g
 
 
 # --- Plán, konverzace, fáze ---
+async def _generate_tutorial(request) -> Tutorial:
+    """Zavolá LLM a ověří JSON tutoriálu. Při neplatném výstupu to jednou zkusí znovu."""
+    error = ""
+    for attempt in (1, 2):
+        text = await _call_llm(request)
+        try:
+            return parse_tutorial(text)
+        except ValueError as e:
+            error = str(e)
+            log.warning("neplatný tutoriál (pokus %s): %s", attempt, error)
+    raise HTTPException(502, f"LLM nevrátilo tutoriál ve správném formátu ({error}). Zkus plán vytvořit znovu.")
+
+
 @router.post("/exercises/{exercise_id}/plan", response_model=ExerciseOut)
 async def create_plan(ex: Exercise = Depends(get_exercise), db: Session = Depends(get_db)):
     """Pošle custom prompt + profil dítěte + materiály do LLM a uloží plán.
@@ -221,15 +239,18 @@ async def create_plan(ex: Exercise = Depends(get_exercise), db: Session = Depend
         content=build_plan_request_text(ex),
         visible=False,
     )
-    plan_text = await _call_llm(build_plan_request(ex, request_msg))
+    tutorial = await _generate_tutorial(build_plan_request(ex, request_msg))
+    plan_text = tutorial_to_markdown(tutorial)
 
     ex.messages.clear()
     db.flush()
     ex.messages.append(request_msg)
+    # do kontextu chatu jde čitelná podoba tutoriálu (méně tokenů než JSON)
     ex.messages.append(
         Message(role=Role.assistant, kind=MessageKind.plan, phase=Phase.plan, content=plan_text, visible=False)
     )
     ex.plan = plan_text
+    ex.tutorial = tutorial.model_dump_json()
     ex.phase = Phase.plan
     db.commit()
     db.refresh(ex)

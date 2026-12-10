@@ -93,6 +93,7 @@ class Exercise(Base):
     parent_note: Mapped[str] = mapped_column(Text, default="")  # poznámka dospělého k látce
     phase: Mapped[Phase] = mapped_column(Enum(Phase), default=Phase.materials)
     plan: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tutorial: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON interaktivního tutoriálu
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
