@@ -5,18 +5,41 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
-DEFAULT_PLAN_PROMPT = (
+PROMPTS_DIR = BACKEND_DIR / "prompts"
+
+
+def _default_prompt(name: str, fallback: str) -> str:
+    """Výchozí prompt z backend/prompts/<name> (je v repozitáři); záloha, kdyby soubor chyběl."""
+    path = PROMPTS_DIR / name
+    return path.read_text(encoding="utf-8").strip() if path.is_file() else fallback
+
+
+# Výchozí plánovací prompt = zadání učitele (prompts/plan.md). PLAN_PROMPT / PLAN_PROMPT_FILE ho přepíšou.
+DEFAULT_PLAN_PROMPT = _default_prompt(
+    "plan.md",
     "Jsi Ukazálek, trpělivý asistent pro děti s vývojovou dysfázií. "
     "Z přiložených materiálů vytvoř plán 10–15minutového tutoriálu: motivace, "
     "výklad 3–5 klíčových pojmů, procvičení, shrnutí, test a kontrolní otázky. "
-    "Používej krátké a jednoduché věty. Vycházej pouze z materiálů."
+    "Používej krátké a jednoduché věty. Vycházej pouze z materiálů.",
 )
 
-DEFAULT_CHAT_SYSTEM_PROMPT = (
+DEFAULT_CHAT_SYSTEM_PROMPT = _default_prompt(
+    "chat.md",
     "Jsi Ukazálek. Vedeš dítě podle plánu po malých krocích. Jeden pojem najednou, "
     "krátké věty, vlídná a povzbudivá zpětná vazba. Dítě nehodnoť ani nesrovnávej. "
-    "Vycházej jen z nahraných materiálů."
+    "Vycházej jen z nahraných materiálů.",
 )
+
+
+# Krátké prompty z dřívějšího .env.example. Kdo si .env zkopíroval dřív, má je tam pořád –
+# berou se jako nenastavené, aby platilo zadání učitele z prompts/.
+_OLD_EXAMPLE_PROMPTS = {
+    "Jsi Ukazálek, trpělivý asistent pro děti s vývojovou dysfázií. Z přiložených materiálů vytvoř plán "
+    "10–15minutového tutoriálu: motivace, výklad 3–5 klíčových pojmů, procvičení, shrnutí, test a kontrolní "
+    "otázky. Používej krátké a jednoduché věty. Vycházej pouze z materiálů.",
+    "Jsi Ukazálek. Vedeš dítě podle plánu po malých krocích. Jeden pojem najednou, krátké věty, vlídná a "
+    "povzbudivá zpětná vazba. Dítě nehodnoť ani nesrovnávej. Vycházej jen z nahraných materiálů.",
+}
 
 
 class Settings(BaseSettings):
@@ -64,10 +87,14 @@ class Settings(BaseSettings):
         return inline.strip()
 
     def get_plan_prompt(self) -> str:
-        return self._prompt(self.plan_prompt, self.plan_prompt_file)
+        inline = DEFAULT_PLAN_PROMPT if self.plan_prompt.strip() in _OLD_EXAMPLE_PROMPTS else self.plan_prompt
+        return self._prompt(inline, self.plan_prompt_file)
 
     def get_chat_system_prompt(self) -> str:
-        return self._prompt(self.chat_system_prompt, self.chat_system_prompt_file)
+        inline = self.chat_system_prompt
+        if inline.strip() in _OLD_EXAMPLE_PROMPTS:
+            inline = DEFAULT_CHAT_SYSTEM_PROMPT
+        return self._prompt(inline, self.chat_system_prompt_file)
 
     @property
     def upload_path(self) -> Path:

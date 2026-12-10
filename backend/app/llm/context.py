@@ -19,20 +19,41 @@ from .base import FilePart, LLMMessage, LLMRequest, Part, TextPart
 
 PHASE_INSTRUCTIONS: dict[Phase, str] = {
     Phase.learning: (
-        "Aktuální fáze: VÝUKA. Postupuj podle plánu (motivace → výklad pojmů → procvičení → shrnutí). "
-        "Vždy jen jeden pojem a jedna otázka najednou. Po dvou chybných odpovědích vysvětli pojem znovu "
-        "jiným příkladem."
+        "Aktuální fáze: VÝUKA. Procházej mise z plánu popořadě a označuj postup (\"Mise 2 z 5\"). "
+        "Vždy jen jeden krok a jedna otázka najednou. Používej kontrolní otázky a ukázky z plánu. "
+        "Po dvou chybných odpovědích vysvětli pojem znovu jiným příkladem."
     ),
     Phase.test: (
-        "Aktuální fáze: TEST. Pokládej otázky z celé látky po jedné a dávej okamžitou vlídnou zpětnou vazbu. "
-        "Na konci polož kontrolní otázky – správnou odpověď prozraď až poté, co se dítě pokusí odpovědět samo."
+        "Aktuální fáze: CVIČNÁ PÍSEMKA. Pokládej otázky písemky z plánu po jedné s možnostmi a), b), c) "
+        "a označ, kolikátá otázka to je (\"Otázka 3 z 12\"). Po každé odpovědi řekni, zda je správně; "
+        "u chyby krátce vysvětli správné řešení. Po poslední otázce sečti body, dej vlídné slovní hodnocení "
+        "a vypiš přehled \"Co si musím zapamatovat na písemku\". Nabídni, že písemku lze zopakovat."
     ),
     Phase.done: "Cvičení je dokončené. Pochval dítě a odpovídej jen na doplňující otázky k látce.",
 }
 
+# Pevná pravidla aplikace – přidávají se vždy, nezávisle na vlastních promptech z .env.
+# Bez nich modely (hlavně menší lokální) odbíhají k obecným otázkám mimo látku.
+PLAN_RULES = """## Pravidla pro plán
+- Plán je pro dospělého a pro tebe jako návod k výuce. Nepiš ho jako řeč k dítěti.
+- Začni oddílem „Obsah materiálu“: vypiš témata, pojmy, pravidla, příklady a zadání, které v materiálu opravdu jsou.
+- Výuka, procvičení i test vychází z tohoto obsahu. U každé otázky uveď správnou odpověď.
+- Příklady z běžného života používej k vysvětlení, ale otázky musí ověřovat látku z materiálu.
+- Pokud materiál nejde přečíst nebo je skoro prázdný, napiš to dospělému hned na začátku."""
+
+CHAT_RULES = """## Pravidla (platí vždy)
+- Ptej se jen na látku z materiálu a plánu. Žádné obecné otázky mimo látku ani otázky na zážitky dítěte.
+- Na konci odpovědi polož nejvýš jednu krátkou otázku.
+- Piš přímo dítěti. Žádné poznámky v závorkách jako „(Počkej na odpověď)“ a žádné pokyny pro dospělého.
+- Neslibuj tlačítka ani jiné ovládací prvky – chat má jen text. Dítě odpovídá psaním.
+- Když dítě odpoví mimo téma nebo nesmyslně, nic si k tomu nevymýšlej. Vlídně ho vrať k otázce."""
+
 PHASE_START_MESSAGES: dict[Phase, str] = {
-    Phase.learning: "[Dítě je připravené. Začni výuku podle plánu – první krok: motivace.]",
-    Phase.test: "[Výuka skončila. Začni test.]",
+    Phase.learning: (
+        "[Dítě je připravené. Začni Misí 1 podle plánu: krátký poutavý úvod spojený s látkou, "
+        "pak hned první vysvětlení a otázka.]"
+    ),
+    Phase.test: "[Výuka skončila. Začni cvičnou písemku – první otázka.]",
     Phase.done: "[Cvičení je u konce. Krátce shrň, co se dítě naučilo, a pochval ho.]",
 }
 
@@ -82,6 +103,7 @@ def build_plan_request_text(exercise: Exercise) -> str:
     if not files and not texts:
         mat.append("(žádné materiály)")
     sections.append("\n\n".join(mat))
+    sections.append(PLAN_RULES)  # na konec – menší modely nejvíc dbají na to, co čtou naposled
     return "\n\n".join(sections)
 
 
@@ -142,6 +164,7 @@ def build_chat_request(exercise: Exercise) -> LLMRequest:
     system_parts = [settings.get_chat_system_prompt(), "## Dítě\n" + child_profile_text(exercise)]
     if exercise.phase in PHASE_INSTRUCTIONS:
         system_parts.append(PHASE_INSTRUCTIONS[exercise.phase])
+    system_parts.append(CHAT_RULES)
 
     return LLMRequest(
         purpose="chat",
