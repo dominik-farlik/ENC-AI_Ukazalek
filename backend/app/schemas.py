@@ -124,6 +124,7 @@ class ExerciseSummary(ORM):
 class ExerciseOut(ExerciseSummary):
     parent_note: str
     plan: str | None
+    tutorial: dict | None = None  # interaktivní tutoriál (viz app/tutorial.py)
     folder_path: list[str]
     materials: list[MaterialOut]
     messages: list[MessageOut]

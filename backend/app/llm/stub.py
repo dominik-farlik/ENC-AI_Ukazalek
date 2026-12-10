@@ -2,7 +2,34 @@
 
 from __future__ import annotations
 
+import json
+
 from .base import FilePart, LLMRequest
+
+
+def _sample_tutorial(title: str, files: int) -> str:
+    q = {"question": "Ukázková otázka?", "options": ["správně", "špatně", "také špatně"], "correct": 0,
+         "explanation": "Simulovaná odpověď."}
+    return json.dumps({
+        "title": f"{title} (simulace)",
+        "badge": "SIMULACE · LLM NENÍ NAPOJEN",
+        "emoji": "🧪",
+        "material_overview": [f"Příloh: {files}. Obsah se v simulaci nečte."],
+        "source_note": "Simulovaný tutoriál – nastav LLM_PROVIDER pro skutečný obsah.",
+        "lessons": [
+            {"title": f"Mise {i}", "subtitle": "Ukázková mise", "minutes": 2, "scene": "🧪 📘 ✏️",
+             "intro": "Tohle je ukázkový text mise.",
+             "points": [{"emoji": "🔎", "term": "Pojem", "text": "Vysvětlení pojmu."}],
+             "example": "Příklad ze života.", "diagram": "", "callout": {"title": "Pozor", "text": "Ukázka."},
+             "demo": {"title": "Roztřiď", "intro": "Vyber kategorii.", "categories": ["🟢 ANO", "🔴 NE"],
+                      "cases": [{"text": "Ukázkový případ", "answer": 0, "explanation": "Protože ano."}]} if i == 1 else None,
+             "question": q}
+            for i in (1, 2)
+        ],
+        "cards": [{"topic": "Pojmy", "question": "Kartička?", "answer": "Odpověď."}],
+        "test": [q, q],
+        "summary": ["Ukázkový poznatek."],
+    }, ensure_ascii=False)
 
 
 class StubLLMClient:
@@ -11,16 +38,7 @@ class StubLLMClient:
         name = meta.get("child_name", "kamaráde")
         if request.purpose == "plan":
             files = sum(isinstance(p, FilePart) for m in request.messages for p in m.parts)
-            return (
-                f"**Plán výuky – {meta.get('exercise_title', '')}** _(simulovaná odpověď, LLM zatím není napojen)_\n\n"
-                f"Pro: {name}, {meta.get('child_age', '?')} let · příloh: {files}\n\n"
-                "1. **Motivace** (1 min) – k čemu je látka dobrá v životě.\n"
-                "2. **Výklad** (5–7 min) – 3 až 5 klíčových pojmů, každý s obrázkem a otázkou.\n"
-                "3. **Procvičení** (2–3 min) – přiřazování, třídění, doplňování.\n"
-                "4. **Shrnutí** (1 min) – klíčové pojmy s obrázky.\n"
-                "5. **Test** (1–3 min) – otázky z celé látky s okamžitou zpětnou vazbou.\n"
-                "6. **Kontrolní otázky** – nejdřív odpověď dítěte, pak správná odpověď."
-            )
+            return _sample_tutorial(meta.get("exercise_title", ""), files)
 
         last = request.messages[-1].text if request.messages else ""
         phase = meta.get("phase")

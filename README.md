@@ -120,9 +120,15 @@ Testy backendu: `cd backend && uv run pytest`
    `materiály → plán → výuka → test → hotovo`
    - **Materiály**: fotky stránek, PDF, textové soubory nebo vložený text. Ukládají se do `backend/data/uploads/`.
    - **Plán**: do LLM se pošle plánovací prompt (výchozí zadání učitele z `backend/prompts/plan.md`, lze přepsat v env) **na začátku**, za ním profil dítěte, poznámka dospělého
-     a materiály (obrázky a PDF jako přílohy). Odpověď se uloží jako plán výuky.
-   - **Výuka / Test**: konverzace dítěte s LLM. Při přepnutí fáze dostane LLM skrytou instrukci a novou fázi zahájí sám.
-   - Během výuky jsou materiály zamčené. „Vytvořit plán znovu“ smaže konverzaci a začne se znovu.
+     a materiály (obrázky a PDF jako přílohy). LLM vrátí **interaktivní tutoriál jako JSON**
+     ([`backend/app/tutorial.py`](backend/app/tutorial.py)): mise, klikací ukázky, kartičky s ukrytou odpovědí,
+     cvičnou písemku a tahák. Neplatný výstup se jednou zkusí znovu.
+   - **Výuka / Test**: frontend z JSON vykreslí stránku tutoriálu ([`Tutorial.jsx`](frontend/src/components/Tutorial.jsx)):
+     přepínání misí, odhalování odpovědí, vyhodnocení písemky s body a opakováním. Postup dítěte se ukládá v prohlížeči.
+     Záložka „💬 Zeptej se“ je chat s LLM, který zná tutoriál a odpovídá na dotazy k látce.
+   - LLM píše jen data, ne HTML ani JavaScript, takže stránka vždy funguje stejně a nic od LLM se nespouští jako kód.
+   - Během výuky jsou materiály zamčené. „Vytvořit tutoriál znovu“ smaže konverzaci a začne se znovu.
+   - Starší cvičení bez tutoriálu se dál zobrazují jako chat.
 
 ## Kontext pro LLM
 
@@ -132,7 +138,7 @@ i po restartu serveru. Skládá ho [`backend/app/llm/context.py`](backend/app/ll
 ```
 system   = CHAT_SYSTEM_PROMPT + profil dítěte + instrukce pro aktuální fázi + pevná pravidla
 messages = [ plan_request  (PLAN_PROMPT + profil + materiály + pevná pravidla + přílohy)   ← vždy
-             plan          (odpověď LLM)                                    ← vždy
+             plan          (tutoriál převedený na čitelný text)                                    ← vždy
              … posledních CONTEXT_MAX_MESSAGES zpráv konverzace ]
 ```
 

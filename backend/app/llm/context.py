@@ -15,45 +15,44 @@ from __future__ import annotations
 
 from ..config import get_settings
 from ..models import Exercise, MaterialKind, Message, MessageKind, Phase
+from ..tutorial import TUTORIAL_FORMAT
 from .base import FilePart, LLMMessage, LLMRequest, Part, TextPart
 
 PHASE_INSTRUCTIONS: dict[Phase, str] = {
     Phase.learning: (
-        "Aktuální fáze: VÝUKA. Procházej mise z plánu popořadě a označuj postup (\"Mise 2 z 5\"). "
-        "Vždy jen jeden krok a jedna otázka najednou. Používej kontrolní otázky a ukázky z plánu. "
-        "Po dvou chybných odpovědích vysvětli pojem znovu jiným příkladem."
+        "Aktuální fáze: VÝUKA. Dítě prochází interaktivní tutoriál na stránce vedle chatu (mise, kartičky, "
+        "písemka, tahák). Ty jsi pomocník v chatu: odpovídej na jeho otázky k látce krátce a jednoduše, "
+        "v souladu s tutoriálem. U kontrolních otázek z misí napověz, ale správnou odpověď prozraď až po "
+        "pokusu dítěte. Když neví, co dělat, poraď mu, kterou misi nebo kartičku si projít."
     ),
     Phase.test: (
-        "Aktuální fáze: CVIČNÁ PÍSEMKA. Pokládej otázky písemky z plánu po jedné s možnostmi a), b), c) "
-        "a označ, kolikátá otázka to je (\"Otázka 3 z 12\"). Po každé odpovědi řekni, zda je správně; "
-        "u chyby krátce vysvětli správné řešení. Po poslední otázce sečti body, dej vlídné slovní hodnocení "
-        "a vypiš přehled \"Co si musím zapamatovat na písemku\". Nabídni, že písemku lze zopakovat."
+        "Aktuální fáze: CVIČNÁ PÍSEMKA. Dítě vyplňuje písemku na stránce. Správné odpovědi na otázky "
+        "z písemky neprozrazuj – jen napověz, ve které misi to najde. Po vyhodnocení mu rád vysvětlíš chyby."
     ),
     Phase.done: "Cvičení je dokončené. Pochval dítě a odpovídej jen na doplňující otázky k látce.",
 }
 
 # Pevná pravidla aplikace – přidávají se vždy, nezávisle na vlastních promptech z .env.
 # Bez nich modely (hlavně menší lokální) odbíhají k obecným otázkám mimo látku.
-PLAN_RULES = """## Pravidla pro plán
-- Plán je pro dospělého a pro tebe jako návod k výuce. Nepiš ho jako řeč k dítěti.
-- Začni oddílem „Obsah materiálu“: vypiš témata, pojmy, pravidla, příklady a zadání, které v materiálu opravdu jsou.
-- Výuka, procvičení i test vychází z tohoto obsahu. U každé otázky uveď správnou odpověď.
-- Příklady z běžného života používej k vysvětlení, ale otázky musí ověřovat látku z materiálu.
-- Pokud materiál nejde přečíst nebo je skoro prázdný, napiš to dospělému hned na začátku."""
+PLAN_RULES = """## Pravidla pro tutoriál
+- Do "material_overview" vypiš témata, pojmy, pravidla, příklady a zadání, které v materiálu opravdu jsou.
+- Mise, kartičky i písemka vychází z tohoto obsahu. Otázky musí ověřovat látku z materiálu.
+- Příklady z běžného života používej k vysvětlení, ne jako otázky mimo látku.
+- Pokud materiál nejde přečíst nebo je skoro prázdný, napiš to do "source_note"."""
 
 CHAT_RULES = """## Pravidla (platí vždy)
-- Ptej se jen na látku z materiálu a plánu. Žádné obecné otázky mimo látku ani otázky na zážitky dítěte.
-- Na konci odpovědi polož nejvýš jednu krátkou otázku.
+- Odpovídej jen k látce z materiálu a tutoriálu. Žádné obecné otázky mimo látku ani otázky na zážitky dítěte.
+- Krátce: pár vět, nejvýš jedna otázka na konci.
 - Piš přímo dítěti. Žádné poznámky v závorkách jako „(Počkej na odpověď)“ a žádné pokyny pro dospělého.
-- Neslibuj tlačítka ani jiné ovládací prvky – chat má jen text. Dítě odpovídá psaním.
-- Když dítě odpoví mimo téma nebo nesmyslně, nic si k tomu nevymýšlej. Vlídně ho vrať k otázce."""
+- Tlačítka a mise jsou na stránce vedle chatu – v chatu je nevytvářej, jen na ně odkaž.
+- Když dítě napíše něco mimo téma nebo nesmysl, nic si k tomu nevymýšlej. Vlídně ho vrať k látce."""
 
 PHASE_START_MESSAGES: dict[Phase, str] = {
     Phase.learning: (
-        "[Dítě je připravené. Začni Misí 1 podle plánu: krátký poutavý úvod spojený s látkou, "
-        "pak hned první vysvětlení a otázka.]"
+        "[Dítě otevřelo interaktivní tutoriál. Pozdrav ho dvěma krátkými větami: o čem dnes bude řeč "
+        "a že se tě tady může kdykoli na něco z látky zeptat.]"
     ),
-    Phase.test: "[Výuka skončila. Začni cvičnou písemku – první otázka.]",
+    Phase.test: "[Dítě začíná cvičnou písemku na stránce. Krátce ho povzbuď jednou nebo dvěma větami.]",
     Phase.done: "[Cvičení je u konce. Krátce shrň, co se dítě naučilo, a pochval ho.]",
 }
 
@@ -145,10 +144,13 @@ def _metadata(exercise: Exercise) -> dict:
 
 
 def build_plan_request(exercise: Exercise, plan_request: Message) -> LLMRequest:
+    msg = _to_llm_message(exercise, plan_request)
+    # formát výstupu (JSON) jen pro vytvoření tutoriálu – v chatu by model sváděl k odpovědím v JSON
+    msg.parts.insert(1, TextPart(TUTORIAL_FORMAT))
     return LLMRequest(
         purpose="plan",
         system=None,
-        messages=[_to_llm_message(exercise, plan_request)],
+        messages=[msg],
         metadata=_metadata(exercise),
     )
 

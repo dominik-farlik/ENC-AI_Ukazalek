@@ -71,6 +71,8 @@ class OllamaLLMClient:
             "keep_alive": "30m",  # model zůstane v paměti mezi zprávami dítěte
             "options": {"num_ctx": self.num_ctx},
         }
+        if request.purpose == "plan":
+            payload["format"] = "json"  # tutoriál je JSON – Ollama pak nevrátí nic jiného
         try:
             r = await self.client.post(f"{self.base_url}/api/chat", json=payload)
         except httpx.ConnectError as e:

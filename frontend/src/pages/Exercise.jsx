@@ -5,6 +5,7 @@ import { api, buildTree, PHASES } from '../api.js'
 import Chat from '../components/Chat.jsx'
 import InlineInput from '../components/InlineInput.jsx'
 import Materials from '../components/Materials.jsx'
+import Tutorial from '../components/Tutorial.jsx'
 
 const NEXT_PHASE = {
   plan: { phase: 'learning', label: '💡 Začít výuku' },
@@ -61,12 +62,21 @@ export default function ExercisePage() {
   const backUrl = `/child/${ex.child_id}${ex.folder_id ? `?folder=${ex.folder_id}` : ''}`
 
   const generatePlan = () => {
-    if (ex.plan && !inSetup && !confirm('Nový plán smaže dosavadní konverzaci a začne se znovu. Pokračovat?')) return
+    if (ex.plan && !inSetup && !confirm('Nový tutoriál smaže dosavadní konverzaci a začne se znovu. Pokračovat?')) return
     act('plan', async () => {
       if (note !== ex.parent_note) await api.updateExercise(ex.id, { parent_note: note })
       return api.createPlan(ex.id)
     })
   }
+
+  const chatEl = (
+    <Chat
+      exercise={ex}
+      childName={child.name}
+      setError={setError}
+      onMessages={(msgs) => setEx((e) => ({ ...e, messages: [...e.messages, ...msgs] }))}
+    />
+  )
 
   const adultPanel = (
     <div className="adult-panel">
@@ -77,7 +87,7 @@ export default function ExercisePage() {
       </section>
 
       <section className="card">
-        <h3>🗺️ Plán výuky</h3>
+        <h3>🗺️ Tutoriál</h3>
         <label>
           Poznámka pro asistenta <span className="muted">(nepovinné – na co se zaměřit, co dítě už umí…)</span>
           <textarea
@@ -89,7 +99,7 @@ export default function ExercisePage() {
         </label>
         <div className="row">
           <button className="btn primary" onClick={generatePlan} disabled={!!busy || ex.materials.length === 0}>
-            {busy === 'plan' ? 'Vytvářím plán…' : ex.plan ? '🔄 Vytvořit plán znovu' : '✨ Vytvořit plán'}
+            {busy === 'plan' ? 'Vytvářím tutoriál… (1–3 minuty)' : ex.plan ? '🔄 Vytvořit tutoriál znovu' : '✨ Vytvořit tutoriál'}
           </button>
           {ex.materials.length === 0 && <span className="muted">Nejdřív nahraj materiály.</span>}
         </div>
@@ -175,12 +185,14 @@ export default function ExercisePage() {
         </>
       ) : (
         <>
-          <Chat
-            exercise={ex}
-            childName={child.name}
-            setError={setError}
-            onMessages={(msgs) => setEx((e) => ({ ...e, messages: [...e.messages, ...msgs] }))}
-          />
+          {ex.tutorial ? (
+            <Tutorial
+              exerciseId={ex.id}
+              tutorial={ex.tutorial}
+              initialTab={ex.phase === 'test' ? 'test' : 'lessons'}
+              chat={chatEl}
+            />
+          ) : chatEl}
           <div className="phase-bar">
             {next && (
               <button className="btn primary" disabled={!!busy} onClick={() => act('phase', () => api.setPhase(ex.id, next.phase))}>
@@ -193,7 +205,7 @@ export default function ExercisePage() {
               </button>
             )}
             <button className="btn ghost" onClick={() => setShowAdult(!showAdult)}>
-              {showAdult ? 'Skrýt panel pro dospělé' : '👤 Pro dospělé (materiály, plán)'}
+              {showAdult ? 'Skrýt panel pro dospělé' : '👤 Pro dospělé (materiály, tutoriál)'}
             </button>
           </div>
           {showAdult && adultPanel}

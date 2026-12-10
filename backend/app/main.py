@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import models  # noqa: F401 – registrace modelů
 from .config import get_settings
-from .db import Base, engine
+from .db import Base, engine, migrate
 from .routers import children, exercises, folders
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -15,6 +15,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
+    migrate()
     get_settings().upload_path.mkdir(parents=True, exist_ok=True)
     yield
 
