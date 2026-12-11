@@ -1,5 +1,7 @@
 # Ukazálek
 
+[Video ukázka](https://mendelu-my.sharepoint.com/:v:/r/personal/xbudiko2_mendelu_cz/_layouts/15/stream.aspx?id=%2Fpersonal%2Fxbudiko2_mendelu_cz%2FDocuments%2FUmela_inteligence%2FUkazalek.mp4&share=cQpxWdkU4GJHRZigM1NIr7KkEgUDfiQlqTdWP5dVAmNE3NFVYg&nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0)
+
 Prototyp AI asistenta, který dětem s vývojovou dysfázií vysvětluje školní látku po malých krocích.
 Rodič nebo učitel nahraje fotky učebnice či pracovních listů a AI z nich vytvoří 10–15minutový
 interaktivní tutoriál, kterým dítě samo prochází. Tutoriál končí cvičnou písemkou a kontrolními otázkami se skrytými odpověďmi.
@@ -47,11 +49,11 @@ cp backend/.env.example backend/.env   # LLM_PROVIDER=ollama už je nastavené
 Ověření: `curl localhost:8080/api/health` (Docker) nebo `curl localhost:8000/api/health` (bez Dockeru)
 vrátí `"llm_provider": "ollama"`.
 
-| Model | Velikost | Kdy použít |
-|---|---|---|
-| `gemma3:12b` (výchozí) | ~8 GB | dobrá čeština, čte fotky učebnic; Mac s 16 GB RAM |
-| `gemma3:4b` | ~3,3 GB | slabší počítač (8 GB RAM) nebo rychlejší odpovědi, horší kvalita |
-| `gemma3:27b` | ~17 GB | nejlepší kvalita, potřebuje 32 GB+ RAM |
+| Model                  | Velikost | Kdy použít                                                       |
+| ---------------------- | -------- | ---------------------------------------------------------------- |
+| `gemma3:12b` (výchozí) | ~8 GB    | dobrá čeština, čte fotky učebnic; Mac s 16 GB RAM                |
+| `gemma3:4b`            | ~3,3 GB  | slabší počítač (8 GB RAM) nebo rychlejší odpovědi, horší kvalita |
+| `gemma3:27b`           | ~17 GB   | nejlepší kvalita, potřebuje 32 GB+ RAM                           |
 
 Jiný model: `ollama pull <model>` a v `.env` nastav `LLM_MODEL=<model>`. Model musí umět obrázky (vision), jinak nepřečte fotky.
 
@@ -66,6 +68,7 @@ Kvalita je výrazně vyšší a platí se z tvého předplatného Claude, žádn
 další lidé přes jeden počítač nebo server, použij Claude API nebo Ollamu.
 
 **Potřebuješ:**
+
 - předplatné **Claude Pro nebo vyšší** (Claude Code na bezplatném účtu nefunguje),
 - **macOS** (nebo Linux; na Windows ve WSL),
 - [Homebrew](https://brew.sh) (na Macu nejjednodušší cesta k instalaci ostatního), Git, Docker není potřeba.
@@ -98,6 +101,7 @@ Při prvním spuštění se automaticky nainstalují závislosti (chvíli to trv
 Vpravo nahoře musí být štítek **🤖 Claude**. Ukončení: Ctrl+C v terminálu.
 
 Poznámky:
+
 - `backend/.env` není potřeba. Pokud ho máš, `run-local.sh claude-code` přepíše jen výběr LLM a ostatní nastavení (prompty apod.) zůstanou.
 - Backend musí běžet **mimo Docker**, protože v kontejneru tvoje přihlášení není. `run-local.sh` spustí backend i frontend bez Dockeru.
 - Claude Code běží bez jakýchkoli nástrojů (`--tools ""`), s promptem Ukazálka a v prázdném dočasném adresáři. V aplikaci jen odpovídá textem, nespouští příkazy a nesahá na soubory.
@@ -176,31 +180,34 @@ v panelu „Pro dospělé“ → „Kontext pro LLM“.
 Všichni implementují `async def generate(self, request: LLMRequest) -> str` a vybírají se v [`llm/__init__.py`](backend/app/llm/__init__.py) podle `LLM_PROVIDER`.
 
 **Ollama** ([`ollama_client.py`](backend/app/llm/ollama_client.py)), lokálně a zdarma:
+
 - Fotky se zmenší na max. 1600 px a pošlou v poli `images`. PDF se vykreslí po stránkách do obrázků (max. 10 stran).
 - `OLLAMA_NUM_CTX` (výchozí 16384 tokenů) nastavuje velikost kontextu. Výchozí okno Ollamy je malé a materiály by se potichu ořízly. Když kontext dojde, backend zaloguje varování.
 - Model zůstává 30 minut v paměti, takže další odpovědi dítěti jsou rychlejší.
 
 **Claude Code** ([`claude_code_client.py`](backend/app/llm/claude_code_client.py)), tvoje předplatné:
+
 - Volá `claude -p` se `--tools ""`, `--system-prompt` (místo programátorského promptu), bez nastavení a MCP serverů.
 - V režimu `-p` jdou poslat jen zprávy uživatele, proto se historie předává jako přepis rozhovoru. Fotky jdou jako `image` bloky, PDF jako `document` bloky.
 - Důkladnost přemýšlení nastavují `LLM_EFFORT_PLAN` a `LLM_EFFORT_CHAT` (předává se jako `--effort`).
 
 **Claude API** ([`anthropic_client.py`](backend/app/llm/anthropic_client.py)), placené:
+
 - Fotky jdou jako `image` bloky, PDF jako `document` bloky. Materiály se čtou z prompt cache.
 - Nastavení: `LLM_EFFORT_PLAN` a `LLM_EFFORT_CHAT`. `LLM_FALLBACKS` zapíná záložní model, když Claude žádost odmítne.
 
 ## Konfigurace (`backend/.env`)
 
-| Proměnná | Význam |
-|---|---|
-| `PLAN_PROMPT` / `PLAN_PROMPT_FILE` | Přepíše plánovací prompt (výchozí `backend/prompts/plan.md`; soubor má přednost) |
-| `CHAT_SYSTEM_PROMPT` / `CHAT_SYSTEM_PROMPT_FILE` | Přepíše systémový prompt konverzace (výchozí `backend/prompts/chat.md`) |
-| `CONTEXT_MAX_MESSAGES` | Kolik posledních zpráv konverzace posílat (0 = všechny) |
-| `LLM_PROVIDER` | `ollama` (lokálně, zdarma), `claude-code` (předplatné, osobně), `anthropic` (Claude API) nebo `stub` (simulace; výchozí, když není nastaveno) |
-| `LLM_MODEL` | Model; prázdné = `gemma3:12b` (Ollama) / `claude-opus-5-5` (Claude) |
-| `OLLAMA_BASE_URL`, `OLLAMA_NUM_CTX`, `OLLAMA_TIMEOUT` | Adresa Ollamy, velikost kontextu a časový limit volání (výchozí 600 s) |
-| `CLAUDE_CODE_MODEL`, `CLAUDE_CODE_BIN`, `CLAUDE_CODE_TIMEOUT` | Model, cesta k CLI a časový limit (výchozí 600 s) pro režim `claude-code` |
-| `ANTHROPIC_API_KEY` (nebo `LLM_API_KEY`) | API klíč pro Claude |
-| `LLM_EFFORT_PLAN`, `LLM_EFFORT_CHAT` | Důkladnost přemýšlení (`anthropic` i `claude-code`): `low` … `max` |
-| `LLM_FALLBACKS` | Záložní model při odmítnutí (výchozí `true`) |
-| `DATABASE_URL`, `UPLOAD_DIR`, `CORS_ORIGINS` | Úložiště a CORS |
+| Proměnná                                                      | Význam                                                                                                                                        |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PLAN_PROMPT` / `PLAN_PROMPT_FILE`                            | Přepíše plánovací prompt (výchozí `backend/prompts/plan.md`; soubor má přednost)                                                              |
+| `CHAT_SYSTEM_PROMPT` / `CHAT_SYSTEM_PROMPT_FILE`              | Přepíše systémový prompt konverzace (výchozí `backend/prompts/chat.md`)                                                                       |
+| `CONTEXT_MAX_MESSAGES`                                        | Kolik posledních zpráv konverzace posílat (0 = všechny)                                                                                       |
+| `LLM_PROVIDER`                                                | `ollama` (lokálně, zdarma), `claude-code` (předplatné, osobně), `anthropic` (Claude API) nebo `stub` (simulace; výchozí, když není nastaveno) |
+| `LLM_MODEL`                                                   | Model; prázdné = `gemma3:12b` (Ollama) / `claude-opus-5-5` (Claude)                                                                           |
+| `OLLAMA_BASE_URL`, `OLLAMA_NUM_CTX`, `OLLAMA_TIMEOUT`         | Adresa Ollamy, velikost kontextu a časový limit volání (výchozí 600 s)                                                                        |
+| `CLAUDE_CODE_MODEL`, `CLAUDE_CODE_BIN`, `CLAUDE_CODE_TIMEOUT` | Model, cesta k CLI a časový limit (výchozí 600 s) pro režim `claude-code`                                                                     |
+| `ANTHROPIC_API_KEY` (nebo `LLM_API_KEY`)                      | API klíč pro Claude                                                                                                                           |
+| `LLM_EFFORT_PLAN`, `LLM_EFFORT_CHAT`                          | Důkladnost přemýšlení (`anthropic` i `claude-code`): `low` … `max`                                                                            |
+| `LLM_FALLBACKS`                                               | Záložní model při odmítnutí (výchozí `true`)                                                                                                  |
+| `DATABASE_URL`, `UPLOAD_DIR`, `CORS_ORIGINS`                  | Úložiště a CORS                                                                                                                               |
